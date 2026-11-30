@@ -40,7 +40,7 @@ Letters type into the search in the dialog, so the actions use key combinations 
 | `Cmd+Backspace` | Delete (not shown for locked stashes) |
 | `Cmd+Shift+Backspace` | Delete unlocked, for the scope you're in |
 
-Restore, Pop, Draft to queue, Submit queue and Send close the dialog. Edit, Lock, Unlock and the deletes keep it open, and it updates with your selection and search kept.
+Restore, Pop, Draft to queue and Send close the dialog. Submit queue reopens the dialog unless an attachment can't be restored, in which case it puts a draft in the composer and leaves the dialog closed. Edit, Lock, Unlock and the deletes keep it open, and it updates with your selection and search kept.
 
 ## Edit and delete dialogs
 
