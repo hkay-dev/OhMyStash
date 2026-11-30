@@ -1537,9 +1537,14 @@ test("shows a stash another session adds while the browser is open", async () =>
   const frame = () => component?.render(120).join("\n") ?? "";
   for (let tries = 0; !component && tries < 40; tries += 1) await Bun.sleep(25);
   expect(frame()).not.toContain("added elsewhere");
-  writeStashFixture("added elsewhere");
-  // The refresh comes from the OS's folder watch, which fake timers can't drive, so poll for it.
-  for (let tries = 0; !frame().includes("added elsewhere") && tries < 40; tries += 1) await Bun.sleep(50);
+  const added = writeStashFixture("added elsewhere");
+  const bytes = readFileSync(added.path);
+  // macOS starts a folder watch a moment after watch() returns and drops changes made before
+  // that, so rewrite the stash every 300ms (past the 150ms debounce) until the refresh arrives.
+  for (let tries = 0; !frame().includes("added elsewhere") && tries < 100; tries += 1) {
+    if (tries > 0 && tries % 6 === 0) writeFileSync(added.path, bytes);
+    await Bun.sleep(50);
+  }
   expect(frame()).toContain("added elsewhere");
   expect(frame()).toContain("test prompt");
   component!.handleInput("\u001b");
