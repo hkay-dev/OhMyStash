@@ -11,7 +11,7 @@ sidebar:
 
 OhMyStash installs straight from GitHub with OMP's plugin manager. There's no separate installer and no custom OMP build.
 
-## What you need
+## Requirements
 
 - OMP 19.2.1 or newer.
 - Bun on your PATH. OMP's plugin manager installs packages with Bun.
@@ -39,10 +39,10 @@ OMP installs the standard SDK packages OMS depends on for you.
 
 ## Pin a version
 
-To stay on one release, add its tag to the address. This pins version 1.15.0:
+To pin one release, add its tag to the address. This pins version 1.18.1:
 
 ```sh
-omp plugin install github:hkay-dev/OhMyStash#v1.17.1
+omp plugin install github:hkay-dev/OhMyStash#v1.18.1
 ```
 
 ## Update
@@ -53,7 +53,7 @@ Run the install again with `--force`:
 omp plugin install --force github:hkay-dev/OhMyStash
 ```
 
-Restart OMP afterward. Your stashes stay where they are.
+Restart OMP afterward. Your stashes aren't changed.
 
 ## Check the install
 
