@@ -62,4 +62,4 @@ Press `Tab` first, then `g`, to switch between All chats and This chat. The filt
 
 If nothing matches you see `No prompts match this search`. Change the text or press `Esc` to clear it.
 
-The browser keeps your search when it reopens after an action, so you can restore or edit several matches in a row.
+The browser keeps your search when it reopens after an action, so you can edit, lock or delete several matches in a row.
