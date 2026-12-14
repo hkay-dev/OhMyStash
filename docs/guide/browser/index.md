@@ -104,7 +104,7 @@ If you don't have a Nerd Font, turn off **Show icons** in [settings](../settings
 
 ## After an action
 
-Most actions close the browser, do their work and then open it again, so you can keep going. The browser comes back with the same search and the same scope, and with the same stash selected. If that stash is gone (you deleted it or popped it), the selection lands on the row that was in its place.
+Most actions close the browser, do their work and then open it again, so you can keep going. The browser comes back with the same search and the same scope, and with the same stash selected. If you deleted that stash, the selection lands on the row that was in its place.
 
 ## When another session changes a stash
 
