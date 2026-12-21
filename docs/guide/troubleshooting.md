@@ -84,7 +84,7 @@ These stop the stash. Each names the limit it hit. The limits are in [Where stas
 
 ### OMS failed: Large pasted prompt exceeds the 64 MiB text attachment limit
 
-### OMS failed: An OMS entry can contain at most 64 attachments
+### OMS failed: An OMS entry can contain at most 64 attachments, including the large text body
 
 A single attachment or large paste is over 64 MiB, or the stash has more than 64 attachments. Stash the prompt with fewer or smaller attachments. Large pasted text counts as one attachment.
 
