@@ -84,11 +84,9 @@ These stop the stash. Each names the limit it hit. The limits are in [Where stas
 
 ### OMS failed: Large pasted prompt exceeds the 64 MiB text attachment limit
 
-### OMS failed: OMS attachments exceed the 128 MiB per-entry limit
-
 ### OMS failed: An OMS entry can contain at most 64 attachments
 
-A single attachment or large paste is over 64 MiB, the attachments in one stash add up to more than 128 MiB, or the stash has more than 64 attachments. Stash the prompt with fewer or smaller attachments. Large pasted text counts as one attachment.
+A single attachment or large paste is over 64 MiB, or the stash has more than 64 attachments. Stash the prompt with fewer or smaller attachments. Large pasted text counts as one attachment.
 
 ### OMS failed: Serialized prompt is too large to stash safely
 
@@ -96,7 +94,7 @@ A single attachment or large paste is over 64 MiB, the attachments in one stash 
 
 ### OMS failed: Edited prompt exceeds the file-backed attachment limit
 
-The stash, or the stash after your edit, is bigger than one stash file may be, or its text is over 64 MiB. Shorten the prompt.
+The stash, or the stash after your edit, is bigger than one stash file may be, its text is over 64 MiB, or its text and attachments add up to more than 128 MiB. Shorten the prompt.
 
 ## Restoring
 
