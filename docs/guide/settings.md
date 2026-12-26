@@ -39,6 +39,8 @@ Settings load when a new OMP session starts. After you change one, start a new s
 
 Stashes the prompt in the editor. When the editor is empty, it restores the latest stash from this chat instead. Enter `none` to turn the shortcut off. Key names are lowercased, so `Alt+S` and `alt+s` are the same. A blank value goes back to the default.
 
+OMP 19.8.9 and newer use `Alt+S` for one of their own actions. See [Shortcuts](troubleshooting.md#shortcuts) to get it back.
+
 ### Browser shortcut
 
 Opens the [stash browser](browser/index.md). Enter `none` to turn it off. The `/stash` command still works either way. A blank value goes back to the default.

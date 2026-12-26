@@ -14,6 +14,18 @@ OhMyStash shows its messages as OMP notifications. A message that starts with `O
 
 Paths below are the default ones. Yours may differ, and the message always has your own. In the messages, `...` stands for the part that changes.
 
+## Shortcuts
+
+These are warnings. They show when OMP starts.
+
+### OMP also uses Alt+S for app.btw.fold, so it may not work in OhMyStash. Add `app.btw.fold: []` to keybindings.yml and restart OMP, or change Stash shortcut in /settings > Plugins
+
+OMP runs some of its own actions before plugin shortcuts, and OMP 19.8.9 gave `Alt+S` to the one that folds a `/btw` note. Add the line from the message to `~/.omp/agent/keybindings.yml` and restart OMP. A new session isn't enough, because OMP reads that file only when it starts. To fold notes with another key, give the action that key, for example `app.btw.fold: Alt+Shift+I`. You can also pick another shortcut in [Settings](settings.md). `/stash` works either way.
+
+### OMP reserves Ctrl+P, so OhMyStash can't use it. Change Stash shortcut in /settings > Plugins
+
+OMP never gives that key to a plugin. Pick another shortcut in [Settings](settings.md).
+
 ## Storage folder problems
 
 These stop an action, so you see them after `OMS failed:`.

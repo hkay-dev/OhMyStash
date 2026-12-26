@@ -98,6 +98,7 @@ beforeAll(async () => {
       if (event === "session_start") refreshConfig = handler;
     },
     registerShortcut() {},
+    getShortcutConflict() {},
     registerCommand(name: string, command: typeof stashCommand) {
       if (name === "stash") stashCommand = command;
     },

@@ -39,10 +39,10 @@ OMP installs the standard SDK packages OMS depends on for you.
 
 ## Pin a version
 
-To pin one release, add its tag to the address. This pins version 1.18.1:
+To pin one release, add its tag to the address. This pins version 1.18.5:
 
 ```sh
-omp plugin install github:hkay-dev/OhMyStash#v1.18.1
+omp plugin install github:hkay-dev/OhMyStash#v1.18.5
 ```
 
 ## Update

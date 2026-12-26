@@ -29,6 +29,7 @@ import { replaceTabs, truncate as truncate2, visibleWidth as visibleWidth2 } fro
 import { presetSymbols as presetSymbols2 } from "@oh-my-pi/pi-tui/theme/symbols";
 
 // extensions/ui.ts
+import { stripVTControlCharacters } from "util";
 import { fuzzyFilter } from "@oh-my-pi/pi-coding-agent/utils/fuzzy";
 import { decodeKey } from "@oh-my-pi/pi-tui/driver/input/keys";
 import { presetSymbols } from "@oh-my-pi/pi-tui/theme/symbols";
@@ -254,6 +255,14 @@ var PC_MODIFIER_LABELS = {
   shift: [nerd["key.shift"], "Shift"],
   super: [nerd["key.super"], "Super"]
 };
+var modifierLabels = () => process.platform === "darwin" ? MAC_MODIFIER_LABELS : PC_MODIFIER_LABELS;
+var MODIFIER_ALIASES = {
+  control: "ctrl",
+  opt: "alt",
+  option: "alt",
+  cmd: "super"
+};
+var HAS_LETTER = /[A-Za-z0-9]/;
 var KEY_LABELS = {
   esc: [nerd["key.esc"], "Esc"],
   escape: [nerd["key.esc"], "Esc"],
@@ -273,6 +282,32 @@ var KEY_LABELS = {
   pagedown: ["PgDn", "PgDn"],
   insert: ["Ins", "Ins"]
 };
+function parseShortcut(key) {
+  const id = key.trim().toLowerCase();
+  if (!id || id === "none")
+    return;
+  const parts = id.endsWith("+") ? [...id.slice(0, -1).split("+").slice(0, -1), "+"] : id.split("+");
+  const canonical = (name) => Object.hasOwn(MODIFIER_ALIASES, name) ? MODIFIER_ALIASES[name] : name;
+  const labels = modifierLabels();
+  const base = canonical(parts.pop() ?? "");
+  const names = parts.map(canonical);
+  if (names.some((name) => !Object.hasOwn(labels, name)))
+    return;
+  const modifiers = Object.entries(labels).filter(([name]) => names.includes(name)).map(([, label]) => label);
+  return { modifiers, base, chord: parts.length > 0 };
+}
+function shortcutLabel({ modifiers, base, chord }, icons) {
+  const which = icons ? 0 : 1;
+  const labels = modifierLabels();
+  const named = Object.hasOwn(labels, base) ? labels[base] : Object.hasOwn(KEY_LABELS, base) ? KEY_LABELS[base] : undefined;
+  const last = named ? named[which] : base.length === 1 && !chord ? base : base.charAt(0).toUpperCase() + base.slice(1);
+  const text = [...modifiers.map((label) => `${label[which]}${icons && !HAS_LETTER.test(label[which]) ? " " : "+"}`), last].join("");
+  return stripVTControlCharacters(text).replace(/[\u0000-\u001f\u007f-\u009f]/g, "").trim();
+}
+function formatShortcut(key, options) {
+  const shortcut = parseShortcut(key);
+  return shortcut ? shortcutLabel(shortcut, options?.icons ?? true) : "";
+}
 function isPromiseLike(value) {
   return typeof value?.then === "function";
 }
@@ -3390,6 +3425,27 @@ var startupScan = Promise.resolve();
 function startupScanSettled() {
   return startupScan;
 }
+var YIELDING_ACTION = /^app\.(?:ask\.|approval\.|retry$|history\.search$|local\.open$|tools\.|thinking\.toggle$|editor\.external$|session\.(?:delete|pin|unpin|family|rename|toggle)|tree\.)/;
+function warnTakenShortcuts(pi, ctx, config) {
+  for (const [setting, shortcut] of [
+    ["Stash shortcut", config.stashShortcut],
+    ["Browser shortcut", config.browserShortcut]
+  ]) {
+    if (shortcut === "none")
+      continue;
+    const conflict = pi.getShortcutConflict(shortcut);
+    const key = formatShortcut(shortcut, { icons: false });
+    if (conflict?.kind === "reserved") {
+      ctx.ui.notify(`OMP reserves ${key}, so OhMyStash can't use it. Change ${setting} in /settings > Plugins`, "warning");
+    } else if (conflict?.kind === "keybinding") {
+      const actions = conflict.keybindings.filter((action) => action.startsWith("app.") && !YIELDING_ACTION.test(action));
+      if (actions.length === 0)
+        continue;
+      const fix = actions.includes("app.message.followUp") ? `Change ${setting} in /settings > Plugins` : `Add ${actions.map((action) => `\`${action}: []\``).join(" and ")} to keybindings.yml and restart OMP, ` + `or change ${setting} in /settings > Plugins`;
+      ctx.ui.notify(`OMP also uses ${key} for ${actions.join(", ")}, so it may not work in OhMyStash. ${fix}`, "warning");
+    }
+  }
+}
 async function promptStash(pi) {
   const config = await loadPluginConfig(process.cwd());
   const startSession = async (ctx) => {
@@ -3405,7 +3461,11 @@ async function promptStash(pi) {
       });
     }
   };
-  pi.on("session_start", (_event, ctx) => startSession(ctx));
+  pi.on("session_start", async (_event, ctx) => {
+    await startSession(ctx);
+    if (isMainTui(ctx))
+      warnTakenShortcuts(pi, ctx, config);
+  });
   pi.on("session_switch", (_event, ctx) => startSession(ctx));
   pi.on("session_shutdown", (_event, ctx) => {
     if (isMainTui(ctx))

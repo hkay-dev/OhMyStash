@@ -194,6 +194,7 @@ beforeAll(async () => {
     registerShortcut(key: string, shortcut: typeof stashShortcut) {
       if (key === "alt+s") stashShortcut = shortcut;
     },
+    getShortcutConflict() {},
     registerCommand(name: string, command: typeof stashCommand) {
       if (name === "stash") stashCommand = command;
     },

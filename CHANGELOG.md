@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.5 - 2026-12-25
+
+### Added
+
+- When OMP reserves the stash or browser shortcut, or gives it to one of its own actions that runs first in the composer, OhMyStash now says so at startup and names the `keybindings.yml` line that frees the key. OMP 19.8.9 gave `Alt+S` to `app.btw.fold`, which runs before plugin shortcuts, so `Alt+S` stopped stashing. Add `app.btw.fold: []` to `~/.omp/agent/keybindings.yml` and restart OMP to get it back (ohmystash#vtvn).
+
 ## 1.18.0 - 2026-11-25
 
 ### Changed

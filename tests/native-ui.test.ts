@@ -122,6 +122,7 @@ beforeAll(async () => {
       if (event === "session_start") sessionStart = handler;
     },
     registerShortcut() {},
+    getShortcutConflict() {},
     registerCommand(name: string, command: typeof stashCommand) {
       if (name === "stash") stashCommand = command;
     },

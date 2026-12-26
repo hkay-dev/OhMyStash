@@ -154,6 +154,7 @@ beforeAll(async () => {
       }
     },
     registerShortcut() {},
+    getShortcutConflict() {},
     registerCommand(name: string, command: typeof stashCommand) {
       if (name === "stash") stashCommand = command;
     },

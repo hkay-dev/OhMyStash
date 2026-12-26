@@ -37,6 +37,7 @@ import { presetSymbols } from "@oh-my-pi/pi-tui/theme/symbols";
 import {
   createFrame,
   extensionIcon,
+  formatShortcut,
   fitToWidth,
   keyMatches,
   OVERLAY_OPTIONS,
@@ -3276,6 +3277,36 @@ export function startupScanSettled(): Promise<void> {
   return startupScan;
 }
 
+// App actions that never take a key from a plugin shortcut in the composer: OMP reads them only in a picker or
+// a dialog, or checks them after plugin shortcuts.
+const YIELDING_ACTION =
+  /^app\.(?:ask\.|approval\.|retry$|history\.search$|local\.open$|tools\.|thinking\.toggle$|editor\.external$|session\.(?:delete|pin|unpin|family|rename|toggle)|tree\.)/;
+
+// Names each shortcut that OMP keeps or gives to one of its own composer actions, which it runs before
+// plugin shortcuts. A plugin shortcut on an editing key wins, so those don't count.
+function warnTakenShortcuts(pi: ExtensionAPI, ctx: ExtensionContext, config: PromptStashConfig): void {
+  for (const [setting, shortcut] of [
+    ["Stash shortcut", config.stashShortcut],
+    ["Browser shortcut", config.browserShortcut],
+  ] as const) {
+    if (shortcut === "none") continue;
+    const conflict = pi.getShortcutConflict(shortcut as KeyId);
+    const key = formatShortcut(shortcut, { icons: false });
+    if (conflict?.kind === "reserved") {
+      ctx.ui.notify(`OMP reserves ${key}, so OhMyStash can't use it. Change ${setting} in /settings > Plugins`, "warning");
+    } else if (conflict?.kind === "keybinding") {
+      const actions = conflict.keybindings.filter((action) => action.startsWith("app.") && !YIELDING_ACTION.test(action));
+      if (actions.length === 0) continue;
+      // OMP gives an unbound follow-up its default keys back, so unbinding it never frees them.
+      const fix = actions.includes("app.message.followUp")
+        ? `Change ${setting} in /settings > Plugins`
+        : `Add ${actions.map((action) => `\`${action}: []\``).join(" and ")} to keybindings.yml and restart OMP, ` +
+          `or change ${setting} in /settings > Plugins`;
+      ctx.ui.notify(`OMP also uses ${key} for ${actions.join(", ")}, so it may not work in OhMyStash. ${fix}`, "warning");
+    }
+  }
+}
+
 export default async function promptStash(pi: ExtensionAPI): Promise<void> {
   // Registration reads its own copy of the settings, so a subagent's load can't change the main
   // session's.
@@ -3295,7 +3326,10 @@ export default async function promptStash(pi: ExtensionAPI): Promise<void> {
       });
     }
   };
-  pi.on("session_start", (_event, ctx) => startSession(ctx));
+  pi.on("session_start", async (_event, ctx) => {
+    await startSession(ctx);
+    if (isMainTui(ctx)) warnTakenShortcuts(pi, ctx, config);
+  });
   pi.on("session_switch", (_event, ctx) => startSession(ctx));
   pi.on("session_shutdown", (_event, ctx) => {
     if (isMainTui(ctx)) stopStoragePermissions();

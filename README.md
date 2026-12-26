@@ -26,9 +26,15 @@ Install directly from GitHub:
 omp plugin install github:hkay-dev/OhMyStash
 ```
 
-OMP installs the standard SDK dependencies for you, so there's no custom OMP build or separate installer. To pin this release, use `github:hkay-dev/OhMyStash#v1.17.1` instead.
+OMP installs the standard SDK dependencies for you, so there's no custom OMP build or separate installer. To pin this release, use `github:hkay-dev/OhMyStash#v1.18.5` instead.
 
 Restart OMP, then open the browser with `Alt+Shift+S` or `/stash`.
+
+OMP 19.8.9 and newer use `Alt+S` to fold a `/btw` note, and that runs before plugin shortcuts. To use `Alt+S` for OhMyStash, add this line to `~/.omp/agent/keybindings.yml` and restart OMP:
+
+```yaml
+app.btw.fold: []
+```
 
 To update an existing installation:
 

@@ -47,6 +47,8 @@ let sessionStart: (event: unknown, ctx: ExtensionContext) => Promise<void>;
 let stashCommand: (args: string, ctx: ExtensionContext) => Promise<void> | void;
 // Registration order: the stash shortcut, then the browser shortcut.
 const shortcuts: Handler[] = [];
+// What pi.getShortcutConflict reports per key; a key not listed has no conflict.
+let conflicts: Record<string, { kind: string; keybindings?: string[]; extensionPath?: string }> = {};
 // Fixtures predate anything the tests stash, so "restore latest" picks fresh stashes first.
 let fixtureClock = Date.now() - 3_600_000;
 // The pi.events bus. Each test registers its own listeners; beforeEach clears them.
@@ -160,6 +162,7 @@ beforeAll(async () => {
     registerShortcut(_key: string, shortcut: { handler: Handler }) {
       shortcuts.push(shortcut.handler);
     },
+    getShortcutConflict: (key: string) => conflicts[key],
     registerCommand(name: string, command: { handler: typeof stashCommand }) {
       if (name === "stash") stashCommand = command.handler;
     },
@@ -610,6 +613,45 @@ test("a subagent's plugin load and session start leave the main session's settin
   });
   await stashCommand("", ctx);
   expect(titles[0]).toStartWith("┌");
+});
+
+test("startup names the shortcuts OMP takes before OhMyStash, and only those", async () => {
+  const startupNotices = async (taken: typeof conflicts, agent = "main") => {
+    const notices: string[] = [];
+    const { ctx } = host(randomUUID(), { notices });
+    conflicts = taken;
+    try {
+      await sessionStart({}, { ...ctx, agent: { kind: agent } } as unknown as ExtensionContext);
+    } finally {
+      conflicts = {};
+    }
+    return notices;
+  };
+  const fold = { "alt+s": { kind: "keybinding", keybindings: ["app.btw.fold"] } };
+
+  expect(await startupNotices(fold)).toEqual([
+    "OMP also uses Alt+S for app.btw.fold, so it may not work in OhMyStash. " +
+      "Add `app.btw.fold: []` to keybindings.yml and restart OMP, or change Stash shortcut in /settings > Plugins",
+  ]);
+  expect(await startupNotices({ "alt+shift+s": { kind: "reserved" } })).toEqual([
+    "OMP reserves Alt+Shift+S, so OhMyStash can't use it. Change Browser shortcut in /settings > Plugins",
+  ]);
+  // OMP gives an unbound follow-up its default keys back, so unbinding it isn't offered.
+  expect(await startupNotices({
+    "alt+s": { kind: "keybinding", keybindings: ["app.approval.approve", "app.message.followUp"] },
+  })).toEqual([
+    "OMP also uses Alt+S for app.message.followUp, so it may not work in OhMyStash. Change Stash shortcut in /settings > Plugins",
+  ]);
+  // Picker and dialog actions, actions OMP checks after plugin shortcuts, editing keys and other plugins'
+  // shortcuts don't take the key from the composer.
+  expect(await startupNotices({
+    "alt+s": { kind: "keybinding", keybindings: [
+      "app.session.family", "app.ask.note", "app.ask.hide", "app.tree.graph", "app.retry", "app.local.open", "tui.editor.yankPop",
+    ] },
+    "alt+shift+s": { kind: "extension", extensionPath: "/plugins/other.ts" },
+  })).toEqual([]);
+  expect(await startupNotices({})).toEqual([]);
+  expect(await startupNotices(fold, "sub")).toEqual([]);
 });
 
 test.skipIf(process.platform === "win32")("names shared storage with its chmod fix, and sets damaged stash files aside once", async () => {
