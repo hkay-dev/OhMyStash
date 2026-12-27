@@ -3423,8 +3423,10 @@ function isMainTui(ctx) {
 }
 var RETENTION_SCAN_INTERVAL_MS = 60 * 60 * 1000;
 var lastRetentionScanAt = -Infinity;
+var lastRetentionDays;
 function resetRetentionThrottleForTest() {
   lastRetentionScanAt = -Infinity;
+  lastRetentionDays = undefined;
 }
 var startupScan = Promise.resolve();
 function startupScanSettled() {
@@ -3469,8 +3471,9 @@ async function promptStash(pi) {
       pluginConfig = await loadPluginConfig(ctx.cwd, true);
     }
     warmStoragePermissions();
-    if (pluginConfig.retentionDays > 0 && Date.now() - lastRetentionScanAt >= RETENTION_SCAN_INTERVAL_MS) {
+    if (pluginConfig.retentionDays > 0 && (pluginConfig.retentionDays !== lastRetentionDays || Date.now() - lastRetentionScanAt >= RETENTION_SCAN_INTERVAL_MS)) {
       lastRetentionScanAt = Date.now();
+      lastRetentionDays = pluginConfig.retentionDays;
       startupScan = new Promise((done) => {
         setTimeout(() => void run(ctx, async () => void loadEntries()).finally(done), 0);
       });

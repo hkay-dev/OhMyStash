@@ -3274,8 +3274,10 @@ function isMainTui(ctx: ExtensionContext): boolean {
 // Minimum gap between automatic retention scans triggered by session_start/session_switch.
 const RETENTION_SCAN_INTERVAL_MS = 60 * 60 * 1000;
 let lastRetentionScanAt = -Infinity;
+let lastRetentionDays: number | undefined;
 export function resetRetentionThrottleForTest(): void {
   lastRetentionScanAt = -Infinity;
+  lastRetentionDays = undefined;
 }
 // Resolves once the retention scan that the latest session_start or session_switch scheduled has run.
 let startupScan: Promise<void> = Promise.resolve();
@@ -3334,8 +3336,12 @@ export default async function promptStash(pi: ExtensionAPI): Promise<void> {
       pluginConfig = await loadPluginConfig(ctx.cwd, true);
     }
     warmStoragePermissions();
-    if (pluginConfig.retentionDays > 0 && Date.now() - lastRetentionScanAt >= RETENTION_SCAN_INTERVAL_MS) {
+    if (
+      pluginConfig.retentionDays > 0
+      && (pluginConfig.retentionDays !== lastRetentionDays || Date.now() - lastRetentionScanAt >= RETENTION_SCAN_INTERVAL_MS)
+    ) {
       lastRetentionScanAt = Date.now();
+      lastRetentionDays = pluginConfig.retentionDays;
       // The scan reads every stash file synchronously, so it runs after OMP finishes starting.
       startupScan = new Promise<void>((done) => {
         setTimeout(() => void run(ctx, async () => void loadEntries()).finally(done), 0);

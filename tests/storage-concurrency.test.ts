@@ -502,3 +502,19 @@ test("throttles automatic retention scans to at most once per hour", async () =>
     await useSettings({});
   }
 });
+
+test("runs retention immediately when retentionDays changes inside the hourly window", async () => {
+  const sessionId = randomUUID();
+  const fiveDaysOld = stash(sessionId, "expired after shortening", 5 * 86_400_000);
+  writeFileSync(fiveDaysOld.path, fiveDaysOld.payload, { mode: 0o600 });
+  resetRetentionThrottle();
+  try {
+    await useSettings({ "Retention days": 30 });
+    expect(existsSync(fiveDaysOld.path)).toBeTrue();
+    await useSettings({ "Retention days": 1 });
+    expect(existsSync(fiveDaysOld.path)).toBeFalse();
+  } finally {
+    resetRetentionThrottle();
+    await useSettings({});
+  }
+});
