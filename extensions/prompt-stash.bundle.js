@@ -3421,6 +3421,11 @@ async function run(ctx, action) {
 function isMainTui(ctx) {
   return ctx.agent.kind === "main" && ctx.mode === "tui";
 }
+var RETENTION_SCAN_INTERVAL_MS = 60 * 60 * 1000;
+var lastRetentionScanAt = -Infinity;
+function resetRetentionThrottleForTest() {
+  lastRetentionScanAt = -Infinity;
+}
 var startupScan = Promise.resolve();
 function startupScanSettled() {
   return startupScan;
@@ -3447,26 +3452,36 @@ function warnTakenShortcuts(pi, ctx, config) {
   }
 }
 async function promptStash(pi) {
-  const config = await loadPluginConfig(process.cwd());
-  const startSession = async (ctx) => {
+  const initCwd = process.cwd();
+  const initLoadedAt = Date.now();
+  const config = await loadPluginConfig(initCwd);
+  let startupConfigReused = false;
+  const startSession = async (ctx, isStart) => {
     if (!isMainTui(ctx))
       return;
     pluginEvents = pi.events;
     pluginApi = pi;
-    pluginConfig = await loadPluginConfig(ctx.cwd, true);
+    if (isStart && !startupConfigReused && ctx.cwd === initCwd && Date.now() - initLoadedAt < 5000) {
+      startupConfigReused = true;
+      pluginConfig = { ...config };
+    } else {
+      startupConfigReused = true;
+      pluginConfig = await loadPluginConfig(ctx.cwd, true);
+    }
     warmStoragePermissions();
-    if (pluginConfig.retentionDays > 0) {
+    if (pluginConfig.retentionDays > 0 && Date.now() - lastRetentionScanAt >= RETENTION_SCAN_INTERVAL_MS) {
+      lastRetentionScanAt = Date.now();
       startupScan = new Promise((done) => {
         setTimeout(() => void run(ctx, async () => void loadEntries()).finally(done), 0);
       });
     }
   };
   pi.on("session_start", async (_event, ctx) => {
-    await startSession(ctx);
+    await startSession(ctx, true);
     if (isMainTui(ctx))
       warnTakenShortcuts(pi, ctx, config);
   });
-  pi.on("session_switch", (_event, ctx) => startSession(ctx));
+  pi.on("session_switch", (_event, ctx) => startSession(ctx, false));
   pi.on("session_shutdown", (_event, ctx) => {
     if (isMainTui(ctx))
       stopStoragePermissions();
@@ -3502,5 +3517,6 @@ async function promptStash(pi) {
 export {
   cutUtf16Limit,
   promptStash as default,
+  resetRetentionThrottleForTest,
   startupScanSettled
 };

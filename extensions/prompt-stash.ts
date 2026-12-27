@@ -3271,6 +3271,12 @@ function isMainTui(ctx: ExtensionContext): boolean {
   return ctx.agent.kind === "main" && ctx.mode === "tui";
 }
 
+// Minimum gap between automatic retention scans triggered by session_start/session_switch.
+const RETENTION_SCAN_INTERVAL_MS = 60 * 60 * 1000;
+let lastRetentionScanAt = -Infinity;
+export function resetRetentionThrottleForTest(): void {
+  lastRetentionScanAt = -Infinity;
+}
 // Resolves once the retention scan that the latest session_start or session_switch scheduled has run.
 let startupScan: Promise<void> = Promise.resolve();
 export function startupScanSettled(): Promise<void> {
@@ -3310,16 +3316,26 @@ function warnTakenShortcuts(pi: ExtensionAPI, ctx: ExtensionContext, config: Pro
 export default async function promptStash(pi: ExtensionAPI): Promise<void> {
   // Registration reads its own copy of the settings, so a subagent's load can't change the main
   // session's.
-  const config = await loadPluginConfig(process.cwd());
+  const initCwd = process.cwd();
+  const initLoadedAt = Date.now();
+  const config = await loadPluginConfig(initCwd);
+  let startupConfigReused = false;
 
   // /resume can move the session to another cwd, so both events reread that cwd's settings.
-  const startSession = async (ctx: ExtensionContext) => {
+  const startSession = async (ctx: ExtensionContext, isStart: boolean) => {
     if (!isMainTui(ctx)) return;
     pluginEvents = pi.events;
     pluginApi = pi;
-    pluginConfig = await loadPluginConfig(ctx.cwd, true);
+    if (isStart && !startupConfigReused && ctx.cwd === initCwd && Date.now() - initLoadedAt < 5_000) {
+      startupConfigReused = true;
+      pluginConfig = { ...config };
+    } else {
+      startupConfigReused = true;
+      pluginConfig = await loadPluginConfig(ctx.cwd, true);
+    }
     warmStoragePermissions();
-    if (pluginConfig.retentionDays > 0) {
+    if (pluginConfig.retentionDays > 0 && Date.now() - lastRetentionScanAt >= RETENTION_SCAN_INTERVAL_MS) {
+      lastRetentionScanAt = Date.now();
       // The scan reads every stash file synchronously, so it runs after OMP finishes starting.
       startupScan = new Promise<void>((done) => {
         setTimeout(() => void run(ctx, async () => void loadEntries()).finally(done), 0);
@@ -3327,10 +3343,10 @@ export default async function promptStash(pi: ExtensionAPI): Promise<void> {
     }
   };
   pi.on("session_start", async (_event, ctx) => {
-    await startSession(ctx);
+    await startSession(ctx, true);
     if (isMainTui(ctx)) warnTakenShortcuts(pi, ctx, config);
   });
-  pi.on("session_switch", (_event, ctx) => startSession(ctx));
+  pi.on("session_switch", (_event, ctx) => startSession(ctx, false));
   pi.on("session_shutdown", (_event, ctx) => {
     if (isMainTui(ctx)) stopStoragePermissions();
   });

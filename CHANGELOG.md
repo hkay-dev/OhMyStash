@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.6 - 2026-12-27
+
+### Changed
+
+- Reuse the startup plugin settings on the first `session_start` within 5 seconds for the same working directory instead of reading them twice, and throttle automatic retention scans on `session_start`/`session_switch` to at most once per hour per process (ohmystash#pb6f).
+
 ## 1.18.5 - 2026-12-25
 
 ### Added

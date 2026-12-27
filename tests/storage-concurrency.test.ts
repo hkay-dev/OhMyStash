@@ -36,6 +36,7 @@ let refreshDirsFromEnv: () => void;
 let restoreEditors: () => void;
 let stashCommand: { handler: (args: string, ctx: ExtensionContext) => Promise<void> | void };
 let refreshConfig: (event: unknown, ctx: ExtensionContext) => Promise<void>;
+let resetRetentionThrottle: () => void;
 
 function stash(sessionId: string, text: string, ageMs: number) {
   const id = randomUUID();
@@ -142,7 +143,8 @@ beforeAll(async () => {
     editorCommand.mockRestore();
     editor.mockRestore();
   };
-  const { default: promptStash, startupScanSettled } = await import("../extensions/prompt-stash.ts");
+  const { default: promptStash, resetRetentionThrottleForTest: resetThrottle, startupScanSettled } = await import("../extensions/prompt-stash.ts");
+  resetRetentionThrottle = resetThrottle;
   await promptStash({
     on(event: string, handler: typeof refreshConfig) {
       // OMP does not wait for the deferred retention scan, so tests wait for it here.
@@ -247,8 +249,8 @@ test("retention keeps an expired stash while another session replaces it", async
     await useSettings({ "Retention days": 1 });
     expect(readFileSync(expired.path, "utf8")).toBe(expired.payload);
     expect(readFileSync(expired.tempPath, "utf8")).toBe(edited);
-
     rmSync(expired.tempPath);
+    resetRetentionThrottle();
     await useSettings({ "Retention days": 1 });
     expect(existsSync(expired.path)).toBeFalse();
   } finally {
@@ -481,4 +483,22 @@ test("unlocks and deletes a locked stash while storage is over the quota", async
   const remove = await browse(sessionId, ["d"]);
   expect(remove.notices.filter((notice) => notice.type === "error")).toEqual([]);
   expect(existsSync(target.path)).toBeFalse();
+});
+
+test("throttles automatic retention scans to at most once per hour", async () => {
+  const sessionId = randomUUID();
+  const first = stash(sessionId, "expired first", 3 * 86_400_000);
+  writeFileSync(first.path, first.payload, { mode: 0o600 });
+  resetRetentionThrottle();
+  try {
+    await useSettings({ "Retention days": 1 });
+    expect(existsSync(first.path)).toBeFalse();
+    const second = stash(sessionId, "expired second", 3 * 86_400_000);
+    writeFileSync(second.path, second.payload, { mode: 0o600 });
+    await useSettings({ "Retention days": 1 });
+    expect(existsSync(second.path)).toBeTrue();
+  } finally {
+    resetRetentionThrottle();
+    await useSettings({});
+  }
 });
